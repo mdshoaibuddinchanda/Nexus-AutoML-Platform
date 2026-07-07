@@ -1,75 +1,84 @@
-# Machine Learning Opearations (MLOps)
+<div align="center">
 
-## MLOps maturity level 4
+# 🌌 Nexus AutoML Platform
 
-## Overview :
-This project implements a robust MLOps pipeline, facilitating the continuous integration, continuous deployment, and monitoring of machine learning models. The infrastructure leverages AWS, Kubernetes, and various open-source tools to ensure scalability, reproducibility, and maintainability.
+**[MLOps] • [AutoML] • [FastAPI] • [React] • [Distributed Execution]**
 
+*An Enterprise-Grade Machine Learning Operations Platform.*  
+*Designed for scalable execution, real-time telemetry, and hyper-optimized predictive modeling.*
 
+![Nexus Engine Overview](assets/architecture.png)
 
-## Architecture :
+</div>
 
-![image](https://github.com/Chandru-21/MLOps_Project/assets/64595758/123511be-fe66-424d-8776-513b908840fe)
+---
 
-## Key Features :
+## 🚀 Overview
 
-**Data Versioning** : DVC
+The **Nexus AutoML Platform** (formerly EvalHub) is a full-stack, state-of-the-art machine learning orchestration engine. Built from the ground up to eliminate the friction between data engineering and model deployment, it offers an elegant, glassmorphism-inspired React dashboard connected to a high-performance Python/FastAPI backend.
 
-**Continuous Integration(CI)** : Triggered through ‘main.yml’ , building the code (docker), tests the code(Pytest),pushes the docker image to AWS ECR. 
+Whether you're benchmarking baseline models or orchestrating massive hyperparameter sweeps across XGBoost and LightGBM, the Nexus Engine handles real-time distributed execution, cross-validation, and metrics aggregation with zero configuration overhead.
 
-**Experiment Tracking / Model Versioning** : MLflow 
+### ✨ Key Enterprise Features
 
-**Continuous Deployment(CD)** : Deploys FastAPI in AWS EKS(kubernetes cluster) for real-time and batch predictions. 
+- **⚡ Eager Concurrency Engine**: Bypasses traditional queue-locking bottlenecks with a highly optimized background thread-pool executor, delivering instantaneous execution without heavy message brokers.
+- **📊 Real-Time Telemetry**: Live execution timelines pushed directly to the UI, allowing data scientists to monitor data validation, feature engineering, and fold-by-fold cross-validation in real-time.
+- **🧠 Full Algorithmic Suite**: Natively supports the industry's most powerful algorithms: `LightGBM`, `XGBoost`, `RandomForest`, `GradientBoosting`, `SupportVectorMachines`, `NeuralNetworks`, and more.
+- **🛡️ Pristine Architecture**: Completely decoupled frontend and backend. Highly portable, container-ready, and designed with clean domain-driven architecture.
 
-**Continuous Monitoring(CM)** : Integrating the ‘/metrics’ method of  FastAPI in Prometheus and visualizes endpoints in Grafana.  
+---
 
-**Continuous Training(CT)** : Triggers code execution through GitHub Actions when new data is pushed to the remote DVC location and committed to Git. 
+## 🏗️ End-to-End Pipeline Architecture
 
-**Drift Monitoring** : Uses a Streamlit app to monitor data drift, target drift, and performs data quality checks.
+The Nexus engine automates the entire lifecycle of a machine learning experiment through a rigorously structured Directed Acyclic Graph (DAG) pipeline:
 
+1. **Data Validation & Ingestion**: Securely loads immutable `DatasetVersions`, dynamically parsing features, handling categorical encoding, and performing integrity checks.
+2. **Feature Engineering**: Applies robust transformations, one-hot encoding, and feature caching via advanced hash-based storage.
+3. **Distributed Cross-Validation Search**: Spawns concurrent folds and distributes training across multiple ML algorithms simultaneously. Evaluates utilizing F1-Score, Accuracy, Precision, and Recall.
+4. **Intelligence Aggregation**: Synthesizes cross-validation folds into centralized statistical reports, instantly ranking the best-performing models on the Global Leaderboard.
 
+---
 
+## 🛠️ Tech Stack & Professionalism
 
+* **Frontend**: React 18, TypeScript, TailwindCSS, Vite (Lightning-fast HMR & glassmorphism aesthetic).
+* **Backend**: FastAPI (Asynchronous Python 3.12), SQLAlchemy 2.0 (ORM).
+* **ML Core**: Scikit-Learn, LightGBM, XGBoost, Pandas.
+* **Orchestration**: Custom Eager Thread Executor (designed for seamless portability without Redis/RabbitMQ overhead on Windows/macOS).
 
+---
 
-## Data Monitoring :
+## ⚙️ Quickstart Setup
 
-**Data Drift Monitoring** :
+We have stripped away complex infrastructure requirements to ensure the platform is highly portable and immediately usable.
 
-![image](https://github.com/Chandru-21/MLOps_Project/assets/64595758/af0df23d-9980-4ee4-94c0-ddebdb923237)
+1. **Clone & Install**:
+   Ensure you have `Node.js` and `Python 3.12` installed.
+   ```bash
+   git clone https://github.com/yourusername/Nexus-AutoML-Platform.git
+   cd Nexus-AutoML-Platform
+   pip install -r requirements.txt
+   npm install --prefix frontend
+   ```
 
-**Data Quality checks** :
+2. **Initialize Demo Data**:
+   Populate the platform with seeded classification tasks.
+   ```bash
+   python scripts/seed_demo.py
+   ```
 
-![image](https://github.com/Chandru-21/MLOps_Project/assets/64595758/c1c62d64-9b69-4ca7-ba45-45ae226a7620)
+3. **Launch the Nexus Engine**:
+   Start both the backend and frontend simultaneously.
+   ```bash
+   ./scripts/start_demo.bat
+   ```
 
+4. **Access the Dashboard**:
+   Open your browser to `http://localhost:5173`.
 
-## Continuous Monitoring(CM)
+---
 
-**Exposing "/metrics" on FastAPI to be connected to Prometheus** :
-
-![fastapi](https://github.com/Chandru-21/MLOps_Project/assets/64595758/09b18b44-8cb1-4a86-9172-c79082cb77c8)
-
-**FastAPI integrated in to Prometheus** :
-
-![fastapi_prometheus](https://github.com/Chandru-21/MLOps_Project/assets/64595758/4b21c089-bef3-4e39-b5e1-04cb8e026345)
-
-**Integrating Prometheus in to Grafana for Visualization** :
-
-Monitoring FastAPI methods on Grafana,
-
-![fastapi_continuous_monitoring](https://github.com/Chandru-21/MLOps_Project/assets/64595758/930f0a9a-352f-41f9-8106-9b6735af8ce4)
-
-**Monitoring the resources of the Kubernetes cluster on Grafana** :
-
-![grafana_monitoring_containers_dashboard](https://github.com/Chandru-21/MLOps_Project/assets/64595758/d046d9f9-1477-4975-9041-f4aa128bb0f3)
-
-
-
-
-
-
-
-
-
-
-
+<div align="center">
+<i>Built with absolute precision for high-performance machine learning execution.</i><br>
+<b>[Data Science] • [Hyperparameter Optimization] • [React Dashboard]</b>
+</div>
