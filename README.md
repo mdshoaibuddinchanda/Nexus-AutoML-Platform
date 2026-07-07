@@ -39,6 +39,35 @@ The Nexus engine automates the entire lifecycle of a machine learning experiment
 
 ---
 
+## 🗂️ Project Architecture & Directory Structure
+
+This project is built utilizing a strict **Domain-Driven Design (DDD)** approach, ensuring absolute separation of concerns between the presentation layer, the API routing layer, and the core machine learning worker engine.
+
+### `backend/` (FastAPI & ML Engine)
+The brain of the platform. It handles all database transactions, API requests, and triggers the machine learning workflows.
+- **`routers/`**: Contains modular REST API endpoints (e.g., `experiments.py`, `timeline.py`), ensuring clean, scalable endpoint separation.
+- **`models.py` & `schemas.py`**: SQLAlchemy ORM definitions and Pydantic validation models. Ensures 100% type-safety and robust data serialization between the database and the client.
+- **`worker.py`**: The powerhouse ML executor. Contains the `@workflow_task` orchestration decorators and the mathematical implementations for training LightGBM, XGBoost, and other algorithms utilizing `Scikit-Learn` and `Pandas`.
+- **`database.py` & `storage.py`**: Handles optimized SQLite connection pooling and artifact storage management.
+
+### `frontend/` (React Dashboard)
+The user interface layer built for high-performance telemetry rendering.
+- **`src/components/`**: Modular, highly reusable React UI components. Highlights include `Dashboard.tsx` for tracking Global Leaderboards and `Timeline.tsx` for real-time Polling integration of the ML execution DAG.
+- **`src/api.ts`**: The strongly-typed Axios fetch client bridging the frontend to the FastAPI backend.
+- **Tailwind & Vite**: Utilizes Vite for lightning-fast Hot Module Replacement (HMR) and Tailwind for deep, modern glassmorphism UI styling.
+
+### `scripts/` (DevOps & Initialization)
+Automated scripts for zero-friction deployments.
+- **`seed_demo.py`**: A robust database seeder that automatically provisions dummy data, benchmark experiments, and downloads the Scikit-Learn Iris dataset to simulate real-world usage immediately.
+- **`start_demo.bat`**: A concurrent process manager that boots both Uvicorn and Vite servers simultaneously on Windows environments.
+- **`qa_runner.bat`**: Quality assurance script for running `Ruff` linting, `MyPy` type-checking, and `PyTest` suites.
+
+### `tests/` & Clean Infrastructure
+- **`.gitignore`**: Strictly configured to block `__pycache__`, local SQLite datasets, `node_modules`, and `.env` files, maintaining 100% repository purity.
+- **`tests/`**: Contains the `pytest` suites validating API integrity (`test_api.py`, `test_auth.py`).
+
+---
+
 ## 🛠️ Tech Stack & Professionalism
 
 * **Frontend**: React 18, TypeScript, TailwindCSS, Vite (Lightning-fast HMR & glassmorphism aesthetic).
