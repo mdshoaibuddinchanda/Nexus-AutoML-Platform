@@ -2,7 +2,12 @@
 
 # 🌌 Nexus AutoML Platform
 
-**[MLOps] • [AutoML] • [FastAPI] • [React] • [Distributed Execution]**
+![Python](https://img.shields.io/badge/Python-3.12-blue?style=for-the-badge&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-005571?style=for-the-badge&logo=fastapi)
+![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
+![Scikit-Learn](https://img.shields.io/badge/scikit--learn-%23F7931E.svg?style=for-the-badge&logo=scikit-learn&logoColor=white)
+![TailwindCSS](https://img.shields.io/badge/tailwindcss-%2338B2AC.svg?style=for-the-badge&logo=tailwind-css&logoColor=white)
+![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)
 
 *An Enterprise-Grade Machine Learning Operations Platform.*  
 *Designed for scalable execution, real-time telemetry, and hyper-optimized predictive modeling.*
@@ -108,6 +113,7 @@ We have stripped away complex infrastructure requirements to ensure the platform
 ---
 
 <div align="center">
-<i>Built with absolute precision for high-performance machine learning execution.</i><br>
-<b>[Data Science] • [Hyperparameter Optimization] • [React Dashboard]</b>
+<i>Built with absolute precision for high-performance machine learning execution.</i><br><br>
+<img src="https://img.shields.io/badge/Status-Enterprise_Ready-brightgreen?style=flat-square" alt="Status" />
+<img src="https://img.shields.io/badge/Architecture-Domain_Driven-blue?style=flat-square" alt="Architecture" />
 </div>
