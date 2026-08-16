@@ -1,119 +1,149 @@
-<div align="center">
+# Nexus AutoML Platform
 
-# 🌌 Nexus AutoML Platform
+Nexus is a secure, full-stack AutoML workspace for uploading tabular CSV data,
+profiling immutable dataset versions, running reproducible classification
+experiments, and downloading traceable model/metrics artifacts. It is designed
+as a portfolio-quality production baseline: the API and worker are separated,
+the browser is a typed React application, and every tenant-scoped resource is
+authorized on the server.
 
-![Python](https://img.shields.io/badge/Python-3.12-blue?style=for-the-badge&logo=python&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-005571?style=for-the-badge&logo=fastapi)
-![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
-![Scikit-Learn](https://img.shields.io/badge/scikit--learn-%23F7931E.svg?style=for-the-badge&logo=scikit-learn&logoColor=white)
-![TailwindCSS](https://img.shields.io/badge/tailwindcss-%2338B2AC.svg?style=for-the-badge&logo=tailwind-css&logoColor=white)
-![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)
+See [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) for the precise boundary
+between implemented code and external launch work.
 
-*An Enterprise-Grade Machine Learning Operations Platform.*  
-*Designed for scalable execution, real-time telemetry, and hyper-optimized predictive modeling.*
+## What is implemented
 
-![Nexus Engine Overview](assets/architecture.png)
+- FastAPI REST API with Argon2 password hashing, short-lived JWT sessions,
+  HttpOnly browser cookies, bearer-token support for automation, and explicit
+  admin authorization (there is no prompt/header-based privilege escalation).
+- Workspace → project → dataset → immutable version ownership boundaries.
+- CSV upload limits, filename sanitization, SHA-256 content-addressed storage,
+  schema/quality profiling, target validation, and safe artifact downloads.
+- Celery/Redis worker execution with deterministic seeds, preprocessing for
+  numeric/categorical columns, stratified cross-validation, metrics, timelines,
+  optional MLflow mirroring when the deployment explicitly installs an audited
+  MLflow release, and joblib/JSON artifacts.
+- A server-backed catalog of 12 supported classifiers, so the API and UI share
+  one model capability definition rather than maintaining separate lists.
+- React + TypeScript + React Query frontend with a conventional dashboard,
+  responsive navigation, real API state, upload/profile screens, experiment
+  controls, polling timelines, charts, cancellation, privacy settings, session
+  timeout warnings, dark mode, and artifact downloads.
+- Alembic migration entry point, Docker Compose services, Caddy automatic HTTPS,
+  security headers, CI, linting, type checks, dependency auditing, and tests.
 
-</div>
+The current supported experiment family is supervised **classification**. CSV
+is the only upload format by design; adding arbitrary files without a malware
+scanning and sandboxing policy would be unsafe.
 
----
+### Supported model matrix
 
-## 🚀 Overview
+The catalog currently exposes 12 classifiers: Logistic Regression, Random
+Forest, Extra Trees, Gradient Boosting, Decision Tree, AdaBoost, Support Vector
+Classifier, K-Nearest Neighbors, Gaussian Naive Bayes, Multilayer Perceptron,
+LightGBM, and XGBoost. Every one is exercised by a mixed numeric/categorical
+fit-and-predict smoke test in `tests/test_worker.py`; the UI reads the list from
+`GET /api/v1/models` rather than maintaining a second hardcoded list.
 
-The **Nexus AutoML Platform** (formerly EvalHub) is a full-stack, state-of-the-art machine learning orchestration engine. Built from the ground up to eliminate the friction between data engineering and model deployment, it offers an elegant, glassmorphism-inspired React dashboard connected to a high-performance Python/FastAPI backend.
+## Architecture
 
-Whether you're benchmarking baseline models or orchestrating massive hyperparameter sweeps across XGBoost and LightGBM, the Nexus Engine handles real-time distributed execution, cross-validation, and metrics aggregation with zero configuration overhead.
+```text
+Browser (React/Vite) ── HTTPS/Caddy ── FastAPI ── PostgreSQL
+                                      │       └── Redis ── Celery worker
+                                      └── private persistent volume
+```
 
-### ✨ Key Enterprise Features
+`backend/routers` contains the API surface, `backend/dependencies.py` contains
+reusable ownership checks, `backend/worker.py` is the execution boundary, and
+`frontend/src` contains the application shell and pages. The browser never
+receives filesystem paths or database credentials.
 
-- **⚡ Eager Concurrency Engine**: Bypasses traditional queue-locking bottlenecks with a highly optimized background thread-pool executor, delivering instantaneous execution without heavy message brokers.
-- **📊 Real-Time Telemetry**: Live execution timelines pushed directly to the UI, allowing data scientists to monitor data validation, feature engineering, and fold-by-fold cross-validation in real-time.
-- **🧠 Full Algorithmic Suite**: Natively supports the industry's most powerful algorithms: `LightGBM`, `XGBoost`, `RandomForest`, `GradientBoosting`, `SupportVectorMachines`, `NeuralNetworks`, and more.
-- **🛡️ Pristine Architecture**: Completely decoupled frontend and backend. Highly portable, container-ready, and designed with clean domain-driven architecture.
+## Local development
 
----
+Requirements: Python 3.12, Node 22+, and `uv` (or pip).
 
-## 🏗️ End-to-End Pipeline Architecture
+```powershell
+uv venv
+uv pip install --python .venv -r requirements-dev.txt
+npm --prefix frontend ci
+python scripts/seed_demo.py
+```
 
-The Nexus engine automates the entire lifecycle of a machine learning experiment through a rigorously structured Directed Acyclic Graph (DAG) pipeline:
+Start the API and Vite frontend in two terminals, or use the Windows helper:
 
-1. **Data Validation & Ingestion**: Securely loads immutable `DatasetVersions`, dynamically parsing features, handling categorical encoding, and performing integrity checks.
-2. **Feature Engineering**: Applies robust transformations, one-hot encoding, and feature caching via advanced hash-based storage.
-3. **Distributed Cross-Validation Search**: Spawns concurrent folds and distributes training across multiple ML algorithms simultaneously. Evaluates utilizing F1-Score, Accuracy, Precision, and Recall.
-4. **Intelligence Aggregation**: Synthesizes cross-validation folds into centralized statistical reports, instantly ranking the best-performing models on the Global Leaderboard.
+```powershell
+uv run uvicorn backend.main:app --reload --port 8000
+npm --prefix frontend run dev
+# or: .\scripts\start_demo.bat
+```
 
----
+Open `http://localhost:5173`. The Vite proxy sends `/api/*` to port 8000.
+The demo seeder creates a local Iris CSV and a user; set
+`NEXUS_DEMO_PASSWORD` to choose the demo password. Demo mode uses eager Celery
+execution and SQLite. It must not be used as a public deployment.
 
-## 🗂️ Project Architecture & Directory Structure
+## Production deployment with HTTPS
 
-This project is built utilizing a strict **Domain-Driven Design (DDD)** approach, ensuring absolute separation of concerns between the presentation layer, the API routing layer, and the core machine learning worker engine.
+1. Copy `.env.example` to `.env` and replace every placeholder with secrets
+   from a secret manager. Never commit `.env`.
+2. Point `DOMAIN` to the server's public DNS record and allow TCP 80/443.
+3. Run `docker compose build` and `docker compose up -d`.
+4. Caddy obtains and renews the certificate automatically for `DOMAIN`; the
+   API is not exposed directly to the Internet.
+5. Verify `/health/live`, `/health/ready`, login, upload, and an experiment
+   before announcing the service.
 
-### `backend/` (FastAPI & ML Engine)
-The brain of the platform. It handles all database transactions, API requests, and triggers the machine learning workflows.
-- **`routers/`**: Contains modular REST API endpoints (e.g., `experiments.py`, `timeline.py`), ensuring clean, scalable endpoint separation.
-- **`models.py` & `schemas.py`**: SQLAlchemy ORM definitions and Pydantic validation models. Ensures 100% type-safety and robust data serialization between the database and the client.
-- **`worker.py`**: The powerhouse ML executor. Contains the `@workflow_task` orchestration decorators and the mathematical implementations for training LightGBM, XGBoost, and other algorithms utilizing `Scikit-Learn` and `Pandas`.
-- **`database.py` & `storage.py`**: Handles optimized SQLite connection pooling and artifact storage management.
+For a one-host, low-volume site, use `docker-compose.small.yml` with
+`.env.small`. It keeps SQLite and one Celery worker on the host and avoids the
+PostgreSQL service. Do not use that profile for concurrent or high-volume
+traffic; switching to the full Compose profile is the upgrade path.
 
-### `frontend/` (React Dashboard)
-The user interface layer built for high-performance telemetry rendering.
-- **`src/components/`**: Modular, highly reusable React UI components. Highlights include `Dashboard.tsx` for tracking Global Leaderboards and `Timeline.tsx` for real-time Polling integration of the ML execution DAG.
-- **`src/api.ts`**: The strongly-typed Axios fetch client bridging the frontend to the FastAPI backend.
-- **Tailwind & Vite**: Utilizes Vite for lightning-fast Hot Module Replacement (HMR) and Tailwind for deep, modern glassmorphism UI styling.
+PostgreSQL and Redis are persistent services. Dataset/artifact files are on a
+private Docker volume; use encrypted disks and scheduled backups in a real
+deployment. For multi-node deployments, replace the local volume with a
+private object store and add malware scanning, retention, and key management.
 
-### `scripts/` (DevOps & Initialization)
-Automated scripts for zero-friction deployments.
-- **`seed_demo.py`**: A robust database seeder that automatically provisions dummy data, benchmark experiments, and downloads the Scikit-Learn Iris dataset to simulate real-world usage immediately.
-- **`start_demo.bat`**: A concurrent process manager that boots both Uvicorn and Vite servers simultaneously on Windows environments.
-- **`qa_runner.bat`**: Quality assurance script for running `Ruff` linting, `MyPy` type-checking, and `PyTest` suites.
+## Security controls
 
-### `tests/` & Clean Infrastructure
-- **`.gitignore`**: Strictly configured to block `__pycache__`, local SQLite datasets, `node_modules`, and `.env` files, maintaining 100% repository purity.
-- **`tests/`**: Contains the `pytest` suites validating API integrity (`test_api.py`, `test_auth.py`).
+- Production refuses the development JWT secret and wildcard CORS.
+- HTTPS/HSTS is enforced at Caddy and security headers are emitted by both
+  proxy and API; API docs are disabled in production.
+- Browser credentials use an HttpOnly, SameSite cookie; scripts cannot read the
+  session token. Sessions expire after 30 minutes, show a renewal warning, and
+  can be renewed without exposing a token. Native/API clients may send the
+  bearer token explicitly.
+- Passwords use Argon2; request schemas reject unknown fields and constrain
+  usernames, targets, algorithms, and upload sizes.
+- Every dataset, experiment, timeline, and artifact query joins through the
+  authenticated workspace owner. IDs alone never grant access.
+- Upload paths are content-addressed and downloads are confined to the artifact
+  directory. Server paths, model URIs, secrets, and database fields are not
+  returned to the browser.
+- No user-provided prompt is interpreted as an instruction, and no endpoint
+  accepts an admin role from request data. Keep admin-only routes private and
+  require a separate audited identity provider before adding them.
 
----
+## Quality commands
 
-## 🛠️ Tech Stack & Professionalism
+```powershell
+uv run ruff check .
+uv run ruff format --check .
+uv run python -m pytest
+npm --prefix frontend run typecheck
+npm --prefix frontend run lint
+npm --prefix frontend run build
+npm --prefix frontend audit --audit-level=high
+```
 
-* **Frontend**: React 18, TypeScript, TailwindCSS, Vite (Lightning-fast HMR & glassmorphism aesthetic).
-* **Backend**: FastAPI (Asynchronous Python 3.12), SQLAlchemy 2.0 (ORM).
-* **ML Core**: Scikit-Learn, LightGBM, XGBoost, Pandas.
-* **Orchestration**: Custom Eager Thread Executor (designed for seamless portability without Redis/RabbitMQ overhead on Windows/macOS).
+`scripts/qa_runner.bat` runs the same checks on Windows. CI runs backend and
+frontend checks on every push and pull request, with an aggregate quality gate
+that blocks a green workflow unless both suites pass.
 
----
+## Deliberate next-stage work
 
-## ⚙️ Quickstart Setup
-
-We have stripped away complex infrastructure requirements to ensure the platform is highly portable and immediately usable.
-
-1. **Clone & Install**:
-   Ensure you have `Node.js` and `Python 3.12` installed.
-   ```bash
-   git clone https://github.com/yourusername/Nexus-AutoML-Platform.git
-   cd Nexus-AutoML-Platform
-   pip install -r requirements.txt
-   npm install --prefix frontend
-   ```
-
-2. **Initialize Demo Data**:
-   Populate the platform with seeded classification tasks.
-   ```bash
-   python scripts/seed_demo.py
-   ```
-
-3. **Launch the Nexus Engine**:
-   Start both the backend and frontend simultaneously.
-   ```bash
-   ./scripts/start_demo.bat
-   ```
-
-4. **Access the Dashboard**:
-   Open your browser to `http://localhost:5173`.
-
----
-
-<div align="center">
-<i>Built with absolute precision for high-performance machine learning execution.</i><br><br>
-<img src="https://img.shields.io/badge/Status-Enterprise_Ready-brightgreen?style=flat-square" alt="Status" />
-<img src="https://img.shields.io/badge/Architecture-Domain_Driven-blue?style=flat-square" alt="Architecture" />
-</div>
+This repository is now a deployable, secure baseline, but a real SaaS launch
+still requires operational ownership outside source code: domain/DNS and cloud
+accounts, secret-manager wiring, encrypted backups and restore drills, alerting
+and error tracking, malware scanning for uploads, privacy/retention policy,
+load testing, a managed MLflow/object store, and an audited admin/SSO workflow.
+Those are external controls; claiming they are provisioned by a local checkout
+would be misleading.

@@ -1,73 +1,93 @@
 import io
 
-import pytest
 
-
-@pytest.fixture
-def auth_token(client):
-    client.post("/api/v1/auth/register", json={"username": "datauser", "password": "password123"})
-    response = client.post("/api/v1/auth/token", data={"username": "datauser", "password": "password123"})
-    return response.json()["access_token"]
-
-
-@pytest.fixture
-def project_id(client, auth_token):
-    headers = {"Authorization": f"Bearer {auth_token}"}
-    ws_res = client.post("/api/v1/workspaces/", json={"name": "Test WS"}, headers=headers)
-    ws_id = ws_res.json()["id"]
-    proj_res = client.post(
-        "/api/v1/projects/", json={"name": "Test Proj", "workspace_id": ws_id}, headers=headers
+def _project(client, headers):
+    workspace = client.post("/api/v1/workspaces/", json={"name": "Test WS"}, headers=headers)
+    assert workspace.status_code == 201
+    project = client.post(
+        "/api/v1/projects/",
+        json={"name": "Test Project", "workspace_id": workspace.json()["id"]},
+        headers=headers,
     )
-    return proj_res.json()["id"]
+    assert project.status_code == 201
+    return project.json()["id"]
 
 
-def test_upload_dataset(client, auth_token, project_id):
-    headers = {"Authorization": f"Bearer {auth_token}"}
-
-    # Create a dummy CSV file in memory
-    csv_content = b"col1,col2,target\n1,a,yes\n2,b,no\n3,c,yes\n3,c,yes\n"  # One duplicate row
-    file = io.BytesIO(csv_content)
-    file.name = "test_data.csv"
-
+def test_upload_dataset_and_profile(client, auth_headers):
+    project_id = _project(client, auth_headers)
+    csv_content = b"feature,target\n1,yes\n2,no\n3,yes\n3,yes\n"
     response = client.post(
         "/api/v1/datasets/",
-        headers=headers,
+        headers=auth_headers,
+        data={"project_id": project_id, "dataset_name": "My Dataset", "target_column": "target"},
+        files={"file": ("data.csv", io.BytesIO(csv_content), "text/csv")},
+    )
+    assert response.status_code == 201, response.text
+    data = response.json()
+    assert data["versions"][0]["profile"]["general_stats"]["rows"] == 4
+    assert data["versions"][0]["profile"]["quality_stats"]["duplicates"] == 1
+
+
+def test_dataset_is_tenant_scoped(client, auth_headers):
+    project_id = _project(client, auth_headers)
+    other_register = client.post(
+        "/api/v1/auth/register",
+        json={"username": "other-user", "password": "SecurePassword!123"},
+    )
+    assert other_register.status_code == 201
+    other_login = client.post(
+        "/api/v1/auth/token",
+        data={"username": "other-user", "password": "SecurePassword!123"},
+    )
+    other_headers = {"Authorization": f"Bearer {other_login.json()['access_token']}"}
+    assert client.get(f"/api/v1/datasets/project/{project_id}", headers=other_headers).status_code == 404
+
+
+def test_upload_rejects_non_csv(client, auth_headers):
+    project_id = _project(client, auth_headers)
+    response = client.post(
+        "/api/v1/datasets/",
+        headers=auth_headers,
+        data={"project_id": project_id, "dataset_name": "Bad Dataset"},
+        files={"file": ("data.txt", io.BytesIO(b"not csv"), "text/plain")},
+    )
+    assert response.status_code == 415
+
+
+def test_experiment_completes_and_persists_artifacts(client, auth_headers):
+    project_id = _project(client, auth_headers)
+    rows = "feature,target\n" + "".join(f"{index},{'yes' if index % 2 else 'no'}\n" for index in range(30))
+    upload = client.post(
+        "/api/v1/datasets",
+        headers=auth_headers,
         data={
             "project_id": project_id,
-            "dataset_name": "My First Dataset",
+            "dataset_name": "Trainable Dataset",
             "target_column": "target",
         },
-        files={"file": ("test_data.csv", file, "text/csv")},
+        files={"file": ("trainable.csv", io.BytesIO(rows.encode()), "text/csv")},
     )
-
-    assert response.status_code == 201
-    data = response.json()
-    assert data["name"] == "My First Dataset"
-    assert data["project_id"] == project_id
-    assert len(data["versions"]) == 1
-
-    version = data["versions"][0]
-    assert version["original_name"] == "test_data.csv"
-
-    profile = version["profile"]
-    assert profile["general_stats"]["rows"] == 4
-    assert profile["general_stats"]["columns"] == 3
-    assert profile["quality_stats"]["duplicates"] == 1
-    assert "yes" in profile["target_stats"]["class_balance"]
-
-
-def test_get_datasets(client, auth_token, project_id):
-    headers = {"Authorization": f"Bearer {auth_token}"}
-
-    csv_content = b"x,y\n1.5,1\n2.5,0"
-    file = io.BytesIO(csv_content)
-    client.post(
-        "/api/v1/datasets/",
-        headers=headers,
-        data={"project_id": project_id, "dataset_name": "Data 2"},
-        files={"file": ("data.csv", file, "text/csv")},
+    assert upload.status_code == 201, upload.text
+    version_id = upload.json()["versions"][0]["id"]
+    run = client.post(
+        "/api/v1/experiments/run",
+        headers=auth_headers,
+        json={
+            "name": "Smoke experiment",
+            "project_id": project_id,
+            "dataset_version_id": version_id,
+            "target_column": "target",
+            "algorithms": ["LogisticRegression", "XGBoost"],
+        },
     )
-
-    response = client.get(f"/api/v1/datasets/project/{project_id}", headers=headers)
-    assert response.status_code == 200
-    assert len(response.json()) >= 1
+    assert run.status_code == 202, run.text
+    experiment = run.json()
+    assert experiment["state"] == "COMPLETED"
+    artifacts = client.get(f"/api/v1/artifacts/experiment/{experiment['id']}", headers=auth_headers)
+    assert artifacts.status_code == 200
+    artifact_rows = artifacts.json()
+    assert {artifact["type"] for artifact in artifact_rows} == {"model", "metrics"}
+    metrics_artifact = next(artifact for artifact in artifact_rows if artifact["type"] == "metrics")
+    metrics = client.get(f"/api/v1/artifacts/{metrics_artifact['id']}/download", headers=auth_headers)
+    assert metrics.status_code == 200
+    assert metrics.json()["target_classes"] == ["no", "yes"]

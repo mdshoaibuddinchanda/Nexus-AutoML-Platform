@@ -1,118 +1,100 @@
-from backend import models
-from backend.database import SessionLocal, engine
+"""Create a safe local demo user and a real Iris dataset.
 
-# Force create tables if alembic hasn't run yet (for demo simplicity)
-models.Base.metadata.create_all(bind=engine)
+This script is intentionally development-only.  It never creates an admin user
+and the password can be supplied with NEXUS_DEMO_PASSWORD.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+
+from sklearn.datasets import load_iris
+
+from backend import auth, models
+from backend.config import settings
+from backend.database import Base, SessionLocal, engine
+from backend.routers.datasets import compute_advanced_profile
 
 
-def seed_demo_data():
+def seed_demo_data() -> None:
+    if settings.ENVIRONMENT.lower() in {"production", "prod"}:
+        raise RuntimeError("Demo seeding is disabled in production")
+
+    Base.metadata.create_all(bind=engine)
+    settings.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     db = SessionLocal()
     try:
-        # Check if already seeded
-        if db.query(models.Workspace).filter(models.Workspace.name == "Demo Workspace").first():
-            print("Demo data already exists.")
-            return
+        user = db.query(models.User).filter(models.User.username == "demo").first()
+        if user is None:
+            user = models.User(
+                username="demo",
+                hashed_password=auth.get_password_hash(os.getenv("NEXUS_DEMO_PASSWORD", "ChangeMeDemo!123")),
+            )
+            db.add(user)
+            db.flush()
 
-        print("Seeding Demo Data...")
-
-        # 1. Create Demo User & Workspace
-        user = models.User(username="demo_user", hashed_password="hashed_demo_password")
-        db.add(user)
-        db.commit()
-        db.refresh(user)
-
-        workspace = models.Workspace(name="Demo Workspace", owner_id=user.id)
-        db.add(workspace)
-        db.commit()
-        db.refresh(workspace)
-
-        project = models.Project(name="Iris Classification", workspace_id=workspace.id)
-        db.add(project)
-        db.commit()
-        db.refresh(project)
-
-        # 2. Mock Dataset Profile (Iris)
-        dataset = models.Dataset(name="iris.csv", project_id=project.id)
-        db.add(dataset)
-        db.commit()
-        db.refresh(dataset)
-
-        version = models.DatasetVersion(
-            dataset_id=dataset.id,
-            version=1,
-            original_name="iris.csv",
-            filename="demo_iris.csv",
-            filepath="/dev/null",
-            size_bytes=3800,
+        workspace = (
+            db.query(models.Workspace)
+            .filter(models.Workspace.owner_id == user.id, models.Workspace.name == "Demo Workspace")
+            .first()
         )
-        db.add(version)
-        db.commit()
-        db.refresh(version)
+        if workspace is None:
+            workspace = models.Workspace(name="Demo Workspace", owner_id=user.id)
+            db.add(workspace)
+            db.flush()
 
-        profile = models.DatasetProfile(
-            dataset_version_id=version.id,
-            general_stats={"rows": 150, "columns": 5, "memory_usage_mb": 0.01},
-            schema_stats={"numeric": 4, "categorical": 1, "datetime": 0, "boolean": 0},
-            quality_stats={
-                "missing_pct": 0,
-                "duplicates": 1,
-                "constant_columns": [],
-                "high_cardinality": [],
-            },
-            target_stats={"class_balance": {"setosa": 0.33, "versicolor": 0.33, "virginica": 0.33}},
-            descriptive_stats={"sepal_length": {"mean": 5.84, "std": 0.82}},
-            warnings=[],
+        project = (
+            db.query(models.Project)
+            .filter(
+                models.Project.workspace_id == workspace.id,
+                models.Project.name == "Iris Classification",
+            )
+            .first()
         )
-        db.add(profile)
-        db.commit()
+        if project is None:
+            project = models.Project(name="Iris Classification", workspace_id=workspace.id)
+            db.add(project)
+            db.flush()
 
-        # 3. Pre-computed Experiment (Demo Mode)
-        exp = models.Experiment(
-            name="Iris Baseline Benchmark",
-            project_id=project.id,
-            dataset_version_id=version.id,
-            target_column="species",
-            state=models.ExperimentState.COMPLETED,
+        dataset = (
+            db.query(models.Dataset)
+            .filter(models.Dataset.project_id == project.id, models.Dataset.name == "Iris")
+            .first()
         )
-        db.add(exp)
-        db.commit()
-        db.refresh(exp)
-
-        # Pipeline 1: LightGBM
-        p1 = models.Pipeline(experiment_id=exp.id, algorithm_name="LightGBM")
-        db.add(p1)
-        db.commit()
-        db.refresh(p1)
-
-        run1 = models.Run(
-            pipeline_id=p1.id, hyperparameters={"learning_rate": 0.05, "n_estimators": 100}
-        )
-        db.add(run1)
-        db.commit()
-        db.refresh(run1)
-
-        for i in range(1, 6):  # 5 folds
-            fold = models.Fold(run_id=run1.id, fold_index=i, metrics={"accuracy": 0.96, "f1": 0.95})
-            db.add(fold)
-
-        # Pipeline 2: XGBoost
-        p2 = models.Pipeline(experiment_id=exp.id, algorithm_name="XGBoost")
-        db.add(p2)
-        db.commit()
-        db.refresh(p2)
-
-        run2 = models.Run(pipeline_id=p2.id, hyperparameters={"eta": 0.01, "max_depth": 3})
-        db.add(run2)
-        db.commit()
-        db.refresh(run2)
-
-        for i in range(1, 6):  # 5 folds
-            fold = models.Fold(run_id=run2.id, fold_index=i, metrics={"accuracy": 0.94, "f1": 0.93})
-            db.add(fold)
+        if dataset is None:
+            dataframe = load_iris(as_frame=True).frame
+            dataframe = dataframe.rename(columns={"target": "species"})
+            path = settings.UPLOAD_DIR / "demo-iris.csv"
+            dataframe.to_csv(path, index=False)
+            payload = path.read_bytes()
+            sha256 = hashlib.sha256(payload).hexdigest()
+            dataset = models.Dataset(name="Iris", project_id=project.id)
+            db.add(dataset)
+            db.flush()
+            version = models.DatasetVersion(
+                dataset_id=dataset.id,
+                version=1,
+                filename=path.name,
+                original_name="iris.csv",
+                filepath=str(path.resolve()),
+                sha256=sha256,
+                media_type="text/csv",
+                size_bytes=len(payload),
+                row_count=len(dataframe),
+                column_count=len(dataframe.columns),
+                target_column="species",
+            )
+            db.add(version)
+            db.flush()
+            db.add(
+                models.DatasetProfile(dataset_version_id=version.id, **compute_advanced_profile(dataframe, "species"))
+            )
 
         db.commit()
-        print("Demo seeding complete! EvalHub is ready for presentation.")
-
+        print("Demo data ready.")
+        print("Username: demo")
+        print("Password: value of NEXUS_DEMO_PASSWORD (default ChangeMeDemo!123)")
     finally:
         db.close()
 

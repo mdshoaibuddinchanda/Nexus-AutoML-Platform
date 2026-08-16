@@ -1,17 +1,26 @@
+[project]
+name = "nexus-automl-platform"
+version = "2.0.0"
+description = "Secure, reproducible machine-learning experiment orchestration platform"
+requires-python = ">=3.12,<3.14"
+license = { file = "LICENSE" }
+
 [tool.ruff]
-line-length = 100
-target-version = "py310"
+line-length = 120
+target-version = "py312"
+extend-exclude = ["alembic/versions"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B"]
-ignore = []
+select = ["E", "F", "I", "B", "UP", "SIM"]
+ignore = ["B008"]
 
 [tool.mypy]
-python_version = "3.10"
+python_version = "3.12"
 strict = true
 ignore_missing_imports = true
+explicit_package_bases = true
 exclude = ["venv", ".venv", "alembic"]
 
 [tool.pytest.ini_options]
-addopts = "--cov=backend --cov-report=term-missing"
+addopts = "--cov=backend --cov-report=term-missing --cov-fail-under=70"
 testpaths = ["tests"]

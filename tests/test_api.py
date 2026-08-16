@@ -1,47 +1,44 @@
 def test_health_check(client):
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    assert response.json()["status"] == "ok"
 
 
-def test_register_and_login(client):
-    # Register
-    reg_response = client.post(
-        "/api/v1/auth/register", json={"username": "apiuser", "password": "apipassword"}
+def test_register_login_and_workspace(client):
+    password = "SecurePassword!123"
+    register = client.post(
+        "/api/v1/auth/register",
+        json={"username": "api-user", "password": password},
     )
-    assert reg_response.status_code == 201
-    assert reg_response.json()["username"] == "apiuser"
+    assert register.status_code == 201
 
-    # Login
-    login_response = client.post(
-        "/api/v1/auth/token", data={"username": "apiuser", "password": "apipassword"}
+    login = client.post(
+        "/api/v1/auth/token",
+        data={"username": "api-user", "password": password},
     )
-    assert login_response.status_code == 200
-    assert "access_token" in login_response.json()
+    assert login.status_code == 200
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
 
-    return login_response.json()["access_token"]
+    defaults = client.get("/api/v1/workspaces", headers=headers)
+    assert defaults.status_code == 200
+    assert defaults.json()[0]["name"] == "My Workspace"
 
+    models = client.get("/api/v1/models", headers=headers)
+    assert models.status_code == 200
+    assert len(models.json()) == 12
+    assert len({model["name"] for model in models.json()}) == 12
 
-def test_create_workspace(client):
-    client.post(
-        "/api/v1/auth/register", json={"username": "apiuser2", "password": "apipassword2"}
-    )
-    login_response = client.post(
-        "/api/v1/auth/token", data={"username": "apiuser2", "password": "apipassword2"}
-    )
-    token = login_response.json()["access_token"]
-    headers = {"Authorization": f"Bearer {token}"}
-
-    resp = client.post("/api/v1/workspaces/", json={"name": "My Workspace"}, headers=headers)
-    assert resp.status_code == 201
-    assert resp.json()["name"] == "My Workspace"
-
-    # Create Project inside workspace
-    workspace_id = resp.json()["id"]
-    proj_resp = client.post(
+    workspace = client.post("/api/v1/workspaces/", json={"name": "My Workspace"}, headers=headers)
+    assert workspace.status_code == 201
+    project = client.post(
         "/api/v1/projects/",
-        json={"name": "My Project", "workspace_id": workspace_id},
+        json={"name": "My Project", "workspace_id": workspace.json()["id"]},
         headers=headers,
     )
-    assert proj_resp.status_code == 201
-    assert proj_resp.json()["name"] == "My Project"
+    assert project.status_code == 201
+
+
+def test_security_headers(client):
+    response = client.get("/health")
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["x-frame-options"] == "DENY"

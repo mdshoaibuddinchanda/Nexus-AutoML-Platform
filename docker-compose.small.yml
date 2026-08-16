@@ -1,0 +1,84 @@
+# Small single-host profile for a temporary, low-volume deployment.
+# It keeps the API, one worker, Redis, frontend, and HTTPS proxy on one machine.
+# PostgreSQL is intentionally omitted; SQLite is appropriate only for this scope.
+services:
+  api:
+    image: nexus-automl-small:latest
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    restart: unless-stopped
+    env_file: .env.small
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: sqlite:////var/lib/nexus/nexus.db
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      UPLOAD_DIR: /var/lib/nexus/datasets
+      ARTIFACT_DIR: /var/lib/nexus/artifacts
+      TASK_ALWAYS_EAGER: "false"
+    volumes:
+      - nexus-data:/var/lib/nexus
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  worker:
+    image: nexus-automl-small:latest
+    restart: unless-stopped
+    env_file: .env.small
+    command: ["celery", "-A", "backend.worker.celery_app", "worker", "--loglevel=INFO", "--concurrency=1"]
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: sqlite:////var/lib/nexus/nexus.db
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      UPLOAD_DIR: /var/lib/nexus/datasets
+      ARTIFACT_DIR: /var/lib/nexus/artifacts
+      TASK_ALWAYS_EAGER: "false"
+    volumes:
+      - nexus-data:/var/lib/nexus
+    depends_on:
+      api:
+        condition: service_started
+      redis:
+        condition: service_healthy
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    env_file: .env.small
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - api
+      - frontend
+
+volumes:
+  nexus-data:
+  redis-data:
+  caddy-data:
+  caddy-config:

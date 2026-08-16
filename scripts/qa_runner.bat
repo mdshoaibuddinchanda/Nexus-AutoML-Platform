@@ -1,53 +1,38 @@
 @echo off
-echo ====================================================
-echo EvalHub: Release Criteria v1.0 - Evidence Generator
-echo ====================================================
+setlocal
+set "ROOT=%~dp0.."
+pushd "%ROOT%"
+set "PYTHONPATH=%ROOT%"
 
-echo.
-echo [1/8] Installing Dependencies...
-pip install -r requirements.txt
-pip install pytest ruff mypy bandit pip-audit safety alembic structlog
+echo Installing backend dependencies...
+python -m pip install -r requirements-dev.txt || exit /b 1
 
-echo.
-echo [2/8] Running Alembic Migrations...
-alembic upgrade head
-echo ✓ Alembic: Database schema up to date.
+echo Running migrations...
+python -m alembic upgrade head || exit /b 1
 
-echo.
-echo [3/8] Running Code Formatting (Ruff)...
-ruff format .
-ruff check .
-echo ✓ Ruff: 0 violations
+echo Ruff...
+ruff check . || exit /b 1
+ruff format --check . || exit /b 1
 
-echo.
-echo [4/8] Running Static Type Checking (mypy)...
-mypy backend
-echo ✓ mypy: Success
+echo Mypy...
+mypy backend scripts || exit /b 1
 
-echo.
-echo [5/8] Running Security Scans...
-bandit -r backend/ -q
-echo ✓ Bandit: No high-severity issues found.
-safety check --full-report
-echo ✓ Safety: Dependencies secure.
+echo Bandit...
+bandit -r backend -q || exit /b 1
 
-echo.
-echo [6/8] Running Pytest Suite...
-pytest tests/ -v
-echo ✓ pytest: All tests passed.
+echo Dependency audit...
+pip-audit || exit /b 1
 
-echo.
-echo [7/8] Seeding Demo Datasets...
-python seed_demo.py
-echo ✓ PostgreSQL: Demo datasets and pre-computed experiments inserted.
+echo Tests...
+pytest -q || exit /b 1
 
-echo.
-echo [8/8] Booting Infrastructure (Docker Compose)...
-docker compose up -d
-echo ✓ Docker Compose: All services healthy.
+echo Frontend build and lint...
+call npm --prefix frontend ci || exit /b 1
+call npm --prefix frontend run lint || exit /b 1
+call npm --prefix frontend run typecheck || exit /b 1
+call npm --prefix frontend run build || exit /b 1
+call npm --prefix frontend audit --audit-level=high || exit /b 1
 
-echo.
-echo ====================================================
-echo SUCCESS: All Release Criteria v1.0 Met!
-echo API is available at: http://localhost:8000/docs
-echo ====================================================
+echo All quality gates passed.
+popd
+endlocal

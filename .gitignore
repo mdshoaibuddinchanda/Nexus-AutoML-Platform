@@ -27,6 +27,7 @@ htmlcov/
 
 # Environments
 .env
+.env.small
 .venv
 env/
 venv/
@@ -36,6 +37,15 @@ venv.bak/
 
 # Project Specific
 datasets_storage/
+integration-datasets/
+integration-artifacts/
+artifacts_storage/
+mlruns/
+*.part
+nexus.db
+evalhub.db
+test.db
+celery_*.db
 *.db
 *.sqlite
 *.sqlite3

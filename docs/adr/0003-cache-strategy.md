@@ -1,10 +1,10 @@
-# ADR 003: BLAKE3 & Parquet Cache Strategy
+# ADR 003: Dataset identity and caching
 
-**Context:** Machine learning workflows rerun frequently. Recomputing feature engineering or SHAP values is expensive.
+**Status:** Deferred
 
-**Decision:**
-1. **Hashing Algorithm:** Use BLAKE3. It is significantly faster than SHA-256 and MD5, which is critical when hashing large metadata structures.
-2. **Cache Key Composition:** `Dataset Version + Feature Engineering Version + Pipeline Version + Hyperparameters + Random Seed + Software Version`. This strict composition ensures that *any* change in logic or environment busts the cache.
-3. **Storage Format:** Use Apache Parquet. It is columnar, compressed, and language-agnostic, making it vastly superior to pickled NumPy arrays.
+Dataset uploads use SHA-256 content hashes and immutable dataset versions. A
+feature-cache table is intentionally not exposed until cache invalidation,
+software-version keys, and eviction policy are implemented and tested.
 
-**Consequences:** Near-instant resumption of identical pipelines without stale cache bugs.
+This keeps the current product deterministic without claiming a cache that does
+not yet exist.

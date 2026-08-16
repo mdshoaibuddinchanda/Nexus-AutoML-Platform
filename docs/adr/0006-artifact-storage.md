@@ -1,9 +1,10 @@
-# ADR 006: Universal Artifact Storage
+# ADR 006: Artifact storage
 
-**Context:** The platform generates Models, SHAP plots, PDFs, and Logs. These must be stored and versioned securely.
+**Status:** Accepted for the small deployment
 
-**Decision:**
-1. **Database Schema:** Create an `Artifact` table storing `id, type, uri, hash, version, experiment_id, run_id, fold_id, pipeline_id`.
-2. **Storage Abstraction:** Implement a `StorageBackend` interface. We will launch with `LocalStorage`, but the system is designed to inject `S3Storage` or `GCSStorage` instantly via dependency inversion.
+Models and metrics are written to a private local volume, addressed by a
+database record containing type, hash, filename, and experiment ownership. The
+download route verifies both ownership and path containment.
 
-**Consequences:** Perfect traceability of generated files and zero code refactoring required when scaling to cloud storage.
+S3/GCS is a future adapter for a larger deployment, not a capability claimed by
+the current release.

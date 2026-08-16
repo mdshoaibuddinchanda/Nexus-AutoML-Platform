@@ -1,24 +1,27 @@
-fastapi
-uvicorn
-sqlalchemy
-psycopg2-binary
-pydantic
-pydantic-settings
-python-jose[cryptography]
-passlib[bcrypt]
-python-multipart
-celery
-redis
-pandas
-scikit-learn
-optuna
-mlflow
-psutil
-structlog
-alembic
-pytest
-httpx
-ruff
-mypy
-bandit
-safety
+# Runtime
+fastapi>=0.115,<1
+uvicorn[standard]>=0.34,<1
+sqlalchemy>=2.0,<3
+psycopg2-binary>=2.9,<3
+pydantic>=2.8,<3
+pydantic-settings>=2.6,<3
+PyJWT>=2.10,<3
+cryptography>=50,<51
+pwdlib[argon2]>=0.2,<1
+python-multipart>=0.0.9,<1
+celery[redis]>=5.4,<6
+redis>=5,<7
+
+# Data and ML
+numpy>=1.26,<3
+pandas>=2.2,<3
+scikit-learn>=1.5,<2
+scipy>=1.13,<2
+joblib>=1.4,<2
+lightgbm>=4,<5
+xgboost>=2,<3
+# MLflow is an optional tracking mirror. Keep it out of the web/worker base
+# image until the chosen deployment version passes the organization's audit.
+
+# Database migrations
+alembic>=1.14,<2
